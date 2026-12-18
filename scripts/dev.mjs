@@ -9,7 +9,7 @@ import alerts from '../api/alerts.js';
 import history from '../api/history.js';
 import cep from '../api/cep.js';
 import cron from '../api/cron.js';
-const files=new Set(['index.html','admin.html','app.js','admin.js','sw.js','styles.css','manifest.webmanifest','mg-favicon.png','favicon.ico','mg-apple-touch-icon.png','mg-icon-192.png','mg-icon-512.png','mg-icon-maskable-512.png']);
+const files=new Set(['index.html','admin.html','app.js','search-assist.js','admin.js','sw.js','styles.css','manifest.webmanifest','mg-favicon.png','favicon.ico','mg-apple-touch-icon.png','mg-icon-192.png','mg-icon-512.png','mg-icon-maskable-512.png']);
 const api={search,status,event,admin,alerts,history,cep,cron};
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 const port=Number(process.env.PORT)||3000;
