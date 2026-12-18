@@ -13,6 +13,7 @@ test('HTML e código JavaScript do front-end são válidos', async () => {
   const client = html.match(/<script>([\s\S]*)<\/script>/)[1];
   assert.doesNotThrow(() => new Script(client));
   assert.ok(!html.includes('SERPAPI_API_KEY'), 'A chave é exclusiva do servidor');
+  assert.ok(!/leroy/i.test(html), 'A loja removida não aparece no front-end');
 });
 test('sem chave, mantém os links de busca e não inventa preços', async () => {
   const result = await search(new Request(url), {});
@@ -36,7 +37,8 @@ test('transforma resultados da API, filtra lojas e ordena preços', async (t) =>
       { title:'Furadeira teste', source:'Amazon.com.br', extracted_price: 199, link:'https://www.amazon.com.br/dp/exemplo' },
       { title:'Furadeira teste', source:'Mercado Livre', extracted_price: 150, product_link:'https://www.google.com/shopping/product/exemplo' },
       { title:'Oferta sem preço', source:'Magalu', extracted_price: null },
-      { title:'Oferta loja não selecionada', source:'Loja desconhecida', extracted_price: 10 }
+      { title:'Oferta loja não selecionada', source:'Loja desconhecida', extracted_price: 10 },
+      { title:'Oferta de loja removida', source:'Leroy Merlin', extracted_price: 50 }
     ] }));
   });
   const response = await search(new Request(url), { SERPAPI_API_KEY:'mock-test-key' });
