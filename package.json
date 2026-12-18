@@ -1,0 +1,9 @@
+{
+  "name": "mg-variedades",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Comparador de preços MG VARIEDADES",
+  "engines": { "node": "22.x" },
+  "scripts": { "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs", "test": "node --test" }
+}
