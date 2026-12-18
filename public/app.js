@@ -31,7 +31,7 @@ document.querySelectorAll('[data-close]').forEach(e=>e.addEventListener('click',
 let favorites=array(storage('mg_favorites_v1',[])).filter(valid),manuals=array(storage('mg_manuals_v1',[])).filter(valid);
 let recent=array(storage('mg_recent_v3',[])).filter(x=>typeof x==='string').slice(0,8), histories=storage('mg_history_v3',{});if(!histories||typeof histories!=='object'||Array.isArray(histories))histories={};
 let alerts=array(storage('mg_alerts_v3',[])).filter(a=>a&&a.id&&a.offerKey&&Number(a.target)>0).slice(0,10);
-let apiOffers=[],query='',mode='search',requestNo=0,activeController=null,loading=false,lastChecked=null,selected=new Map(),targetOffer=null,installPrompt=null;
+let apiOffers=[],query='',mode='search',requestNo=0,activeController=null,loading=false,lastChecked=null,checkedRegion=null,locationFallback=false,selected=new Map(),targetOffer=null,installPrompt=null;
 let locationInfo=storage('mg_location_v3',null);if(!locationInfo||typeof locationInfo.location!=='string')locationInfo=null;
 let config={configured:false,history:false,push:false,pushPublicKey:null},swReg=null;
 let deviceToken=storage('mg_device_v3','');if(!/^[a-f0-9-]{64,80}$/i.test(deviceToken)){deviceToken=crypto.randomUUID()+crypto.randomUUID();save('mg_device_v3',deviceToken)}
@@ -93,7 +93,7 @@ document.addEventListener('pointerdown',e=>{if(!$('searchAssist').contains(e.tar
 $('searchAssist').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('searchAssist').contains(e.relatedTarget))hideSuggestions()});
 $('searchClear').addEventListener('click',()=>{
  if(mode==='search'){
-  activeController?.abort();requestNo++;loading=false;query='';apiOffers=[];lastChecked=null;selected.clear();$('results').classList.remove('visible');setStatus('');badges();
+  activeController?.abort();requestNo++;loading=false;query='';apiOffers=[];lastChecked=null;checkedRegion=null;locationFallback=false;selected.clear();$('results').classList.remove('visible');setStatus('');badges();
  }
  searchInput.value='';searchUi();searchInput.focus();showSuggestions();
 });
@@ -136,7 +136,7 @@ function render(){
  list.sort((a,b)=>sort==='desc'?b.price-a.price:sort==='shop'?shop(a.shop).name.localeCompare(shop(b.shop).name):sort==='rating'?(b.rating||0)-(a.rating||0)||a.price-b.price:sort==='discount'?pct(b)-pct(a)||a.price-b.price:sort==='total'?(a.total??Infinity)-(b.total??Infinity)||a.price-b.price:a.price-b.price);
  const lowest=list.length?Math.min(...list.map(o=>Number(o.price))):null;
  $('resultsTitle').textContent=mode==='favorites'?'Meus favoritos':'Resultados para “'+query+'”';$('low').textContent=lowest===null?'—':fmt(lowest);$('total').textContent=list.length;$('countStores').textContent=new Set(list.map(o=>o.shop)).size;$('manualMenu').hidden=mode==='favorites';$('storeLinks').hidden=mode==='favorites';$('offerList').replaceChildren();
- $('searchMeta').hidden=!lastChecked||mode==='favorites';if(lastChecked&&mode!=='favorites')$('searchMeta').textContent='Consulta: '+dateFmt(lastChecked)+(locationInfo?' · região: '+locationInfo.city+'/'+locationInfo.state:' · Brasil')+' · Frete exato não incluído no ranking por preço.';
+ $('searchMeta').hidden=!lastChecked||mode==='favorites';if(lastChecked&&mode!=='favorites')$('searchMeta').textContent='Consulta: '+dateFmt(lastChecked)+(checkedRegion?' · região: '+checkedRegion:locationFallback?' · Brasil (consulta nacional de contingência)':' · Brasil')+' · Frete exato não incluído no ranking por preço.';
  if(loading&&mode==='search'){
   for(let i=0;i<4;i++){const card=create('div','offer skeleton');card.setAttribute('aria-hidden','true');for(const cl of ['big','short','','price','button'])card.append(create('div','sk '+cl));$('offerList').append(card)}
  }else if(!list.length){const em=create('div','empty');em.append(create('strong','',all.length?'Nenhuma oferta corresponde aos filtros.':mode==='favorites'?'Nenhum favorito salvo.':'Nenhum preço disponível para comparar.'),create('div','',all.length?'Ajuste os filtros para ver mais resultados.':mode==='favorites'?'Salve ofertas usando o coração.':'Pesquise diretamente nas lojas abaixo ou adicione um preço conferido.'));$('offerList').append(em)}
@@ -148,11 +148,11 @@ async function search(q){
  q=searchClean(q);if(q.length<2||q.length>150){$('query').focus();toast('Digite entre 2 e 150 caracteres.');return}
  const region=locationInfo?.location||'';if(loading&&norm(q)===norm(query)&&submittedLocation===region){hideSuggestions();return}
  activeController?.abort();const controller=new AbortController();activeController=controller;submittedLocation=region;
- query=q;mode='search';$('query').value=q;hideSuggestions();apiOffers=[];selected.clear();lastChecked=null;loading=true;searchUi();resetFilters();refreshChoices();remember(q);$('results').classList.add('visible');setStatus('Consultando preços nas lojas…','info');render();scrollToEl('results');
+ query=q;mode='search';$('query').value=q;hideSuggestions();apiOffers=[];selected.clear();lastChecked=null;checkedRegion=null;locationFallback=false;loading=true;searchUi();resetFilters();refreshChoices();remember(q);$('results').classList.add('visible');setStatus('Consultando preços nas lojas…','info');render();scrollToEl('results');
  const id=++requestNo;searchUi();
  try{let url='/api/search?q='+encodeURIComponent(q)+(locationInfo?'&location='+encodeURIComponent(locationInfo.location):'');const res=await fetch(url,{signal:controller.signal});const data=await res.json();if(id!==requestNo)return;
- apiOffers=array(data.offers).filter(valid).map(o=>({...o,query:q}));lastChecked=data.checkedAt||null;
- if(data.status==='ok'){setStatus(apiOffers.length?'Consulta realizada. Compare descrições equivalentes e confirme o preço e frete na loja.':'Nenhuma oferta encontrada nas lojas selecionadas. Tente uma pesquisa mais específica.',apiOffers.length?'ok':'warn');observe(apiOffers,lastChecked);checkLocalAlerts(apiOffers,q)}
+ apiOffers=array(data.offers).filter(valid).map(o=>({...o,query:q}));lastChecked=data.checkedAt||null;locationFallback=data.locationFallback===true;checkedRegion=data.location&&locationInfo?locationInfo.city+'/'+locationInfo.state:null;
+ if(data.status==='ok'){setStatus(locationFallback?(apiOffers.length?'A região informada não foi aceita pelo serviço de preços. Exibindo ofertas nacionais; confirme o frete e a disponibilidade na loja.':'A região informada não foi aceita e nenhuma oferta nacional foi encontrada. Tente outra pesquisa ou consulte as lojas.'):(apiOffers.length?'Consulta realizada. Compare descrições equivalentes e confirme o preço e frete na loja.':'Nenhuma oferta encontrada nas lojas selecionadas. Tente uma pesquisa mais específica.'),apiOffers.length&&!locationFallback?'ok':'warn');observe(apiOffers,lastChecked);checkLocalAlerts(apiOffers,q)}
  else setStatus(data.message||data.error||'Não foi possível consultar preços. Use os links das lojas.','warn');
  }catch(e){if(id!==requestNo||e.name==='AbortError')return;setStatus('Falha de conexão. Pesquise diretamente nas lojas.','error')}
  finally{if(id===requestNo){loading=false;searchUi();refreshChoices();render()}}
