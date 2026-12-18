@@ -10,9 +10,9 @@ const url = 'https://mg.example/api/search?q=furadeira';
 test('HTML e código JavaScript do front-end são válidos', async () => {
   const html = await readFile(new URL('../public/index.html', import.meta.url),'utf8');
   assert.ok(html.includes('MG VARIEDADES'));
-  const client = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const client = await readFile(new URL('../public/app.js', import.meta.url),'utf8');
   assert.doesNotThrow(() => new Script(client));
-  assert.ok(!html.includes('SERPAPI_API_KEY'), 'A chave é exclusiva do servidor');
+  assert.ok(!html.includes('SERPAPI_API_KEY') && !client.includes('SERPAPI_API_KEY'), 'A chave é exclusiva do servidor');
   assert.ok(!/leroy/i.test(html), 'A loja removida não aparece no front-end');
 });
 test('sem chave, mantém os links de busca e não inventa preços', async () => {
@@ -47,3 +47,4 @@ test('transforma resultados da API, filtra lojas e ordena preços', async (t) =>
   assert.deepEqual(j.offers.map(x=>[x.shop,x.price,x.linkType]), [['ml',150,'google'],['amazon',199,'direct']]);
   assert.ok(!JSON.stringify(j).includes('mock-test-key'));
 });
+
